@@ -3,6 +3,7 @@ import {
   Bot,
   Coins,
   Download,
+  ExternalLink,
   Info,
   Map,
   Play,
@@ -200,6 +201,16 @@ export function MainMenu({
             <span>Install Village App (Offline Ready)</span>
           </button>
         )}
+
+        <a
+          href="https://kunalgupta.itch.io/gilli-danda"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-stone-800/60 hover:bg-stone-700/80 border border-stone-700 text-amber-200/90 text-xs font-semibold transition"
+        >
+          <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
+          <span>Play &amp; Rate on itch.io</span>
+        </a>
       </div>
     </div>
   );

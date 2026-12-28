@@ -33,6 +33,14 @@ export function AboutModal({ onClose }: AboutModalProps) {
             Built with Three.js, Rapier 3D Physics, React, TypeScript, procedural Web Audio,
             and full offline PWA support.
           </p>
+          <a
+            href="https://kunalgupta.itch.io/gilli-danda"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 underline"
+          >
+            View on itch.io →
+          </a>
         </div>
       </div>
     </div>
