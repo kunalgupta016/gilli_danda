@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#9a3412" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)" />
+  <circle cx="96" cy="96" r="72" fill="#29170b" opacity="0.28" />
+  <!-- Danda -->
+  <rect x="40" y="96" width="118" height="14" rx="7" transform="rotate(-32 96 96)" fill="#fde68a" />
+  <!-- Gilli -->
+  <polygon points="48,54 74,44 96,54 74,64" fill="#dc2626" stroke="#fef3c7" stroke-width="3" />
+</svg>
