@@ -124,10 +124,14 @@ export class GilliDandaEngine {
           : 'medium'
         : settings.graphicsQuality;
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: this.effectiveQuality === 'high',
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: this.effectiveQuality === 'high',
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ antialias: false });
+    }
     this.renderer.shadowMap.enabled = this.effectiveQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

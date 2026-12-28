@@ -8,7 +8,7 @@ export default defineConfig({
     allowedHosts: true,
   },
   build: {
-    target: 'es2022',
+    target: 'es2020',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
