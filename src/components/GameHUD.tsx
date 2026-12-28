@@ -44,11 +44,11 @@ export function GameHUD({
             : '';
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-4">
+    <div className="fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-2 sm:p-4">
       {/* Top Bar */}
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-1.5 sm:gap-2">
         {/* Left Score / Campaign Goal Card */}
-        <div className="pointer-events-auto flex flex-col gap-1.5 bg-stone-950/78 border border-amber-400/35 backdrop-blur-md rounded-2xl px-3.5 py-2.5 text-amber-50 shadow-lg min-w-[220px]">
+        <div className="pointer-events-auto flex flex-col gap-1 sm:gap-1.5 bg-stone-950/78 border border-amber-400/35 backdrop-blur-md rounded-2xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-amber-50 shadow-lg flex-1 max-w-[56%] sm:max-w-xs">
           {isCampaign ? (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -146,7 +146,7 @@ export function GameHUD({
 
         {/* Live Distance, Wind & Quick Actions */}
         <div className="flex flex-col items-end gap-2">
-          <div className="pointer-events-auto flex items-center gap-1.5 bg-stone-950/75 border border-amber-400/35 backdrop-blur-md rounded-xl p-1.5 shadow-lg">
+          <div className="pointer-events-auto flex items-center gap-0.5 sm:gap-1.5 bg-stone-950/75 border border-amber-400/35 backdrop-blur-md rounded-xl p-1 sm:p-1.5 shadow-lg">
             <button
               type="button"
               onClick={(e) => {
@@ -154,9 +154,9 @@ export function GameHUD({
                 onCycleCamera();
               }}
               title={`Camera: ${hud.cameraMode}`}
-              className="p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition flex items-center gap-1 text-[11px] font-semibold"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition flex items-center gap-1 text-[11px] font-semibold"
             >
-              <Camera className="w-4 h-4" />
+              <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span className="hidden sm:inline capitalize">{hud.cameraMode}</span>
             </button>
             <button
@@ -166,37 +166,37 @@ export function GameHUD({
                 onToggleTimeOfDay();
               }}
               title="Toggle Day / Golden Evening"
-              className="p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
             >
               {hud.timeOfDayLabel === 'Afternoon' ? (
-                <Sun className="w-4 h-4" />
+                <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               ) : (
-                <Sunset className="w-4 h-4 text-orange-300" />
+                <Sunset className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-300" />
               )}
             </button>
             <button
               type="button"
               onClick={onToggleFullscreen}
               title="Fullscreen"
-              className="p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
             >
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenSettings}
               title="Settings"
-              className="p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-amber-500/20 text-amber-200 transition"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               type="button"
               onClick={onExitToMenu}
               title="Main Menu"
-              className="p-2 rounded-lg hover:bg-red-500/25 text-amber-200 transition"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-red-500/25 text-amber-200 transition"
             >
-              <Home className="w-4 h-4" />
+              <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
@@ -257,7 +257,7 @@ export function GameHUD({
       </div>
 
       {/* Bottom Prompt */}
-      <div className="flex flex-col items-center gap-1 pb-1">
+      <div className={`flex flex-col items-center gap-1 ${hud.isMobile ? 'pb-28' : 'pb-1'}`}>
         {phasePrompt && (
           <div className="bg-stone-950/80 border border-amber-400/35 rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold text-amber-100 shadow-lg">
             {phasePrompt}

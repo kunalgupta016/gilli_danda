@@ -14,6 +14,7 @@ export function MobileControls({ engine, phase, isAITurn }: MobileControlsProps)
   const joyTouchId = useRef<number | null>(null);
   const lookTouchId = useRef<number | null>(null);
   const lastLook = useRef({ x: 0, y: 0 });
+  const lookDragDist = useRef(0);
 
   if (phase === 'menu' || phase === 'match-over') return null;
 
@@ -44,14 +45,15 @@ export function MobileControls({ engine, phase, isAITurn }: MobileControlsProps)
 
   return (
     <div className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-end">
-      {/* Camera Swipe Zone across upper/middle screen */}
+      {/* Camera Swipe + Tap-to-Action Zone across upper/middle screen */}
       <div
-        className="absolute inset-x-0 top-16 bottom-44 pointer-events-auto"
+        className="absolute inset-x-0 top-20 bottom-36 pointer-events-auto"
         onTouchStart={(e) => {
           if (lookTouchId.current === null && e.changedTouches.length > 0) {
             const t = e.changedTouches[0];
             lookTouchId.current = t.identifier;
             lastLook.current = { x: t.clientX, y: t.clientY };
+            lookDragDist.current = 0;
           }
         }}
         onTouchMove={(e) => {
@@ -60,6 +62,7 @@ export function MobileControls({ engine, phase, isAITurn }: MobileControlsProps)
             if (t.identifier === lookTouchId.current) {
               const dx = t.clientX - lastLook.current.x;
               const dy = t.clientY - lastLook.current.y;
+              lookDragDist.current += Math.hypot(dx, dy);
               lastLook.current = { x: t.clientX, y: t.clientY };
               engine?.addMobileLookDelta(dx, dy);
             }
@@ -69,17 +72,21 @@ export function MobileControls({ engine, phase, isAITurn }: MobileControlsProps)
           for (let i = 0; i < e.changedTouches.length; i++) {
             if (e.changedTouches[i].identifier === lookTouchId.current) {
               lookTouchId.current = null;
+              if (lookDragDist.current < 10 && !isAITurn) {
+                engine?.triggerMobileAction(true);
+                engine?.triggerMobileAction(false);
+              }
             }
           }
         }}
       />
 
       {/* Bottom Touch Controls */}
-      <div className="relative flex items-end justify-between px-5 pb-6 pointer-events-none">
+      <div className="relative flex items-end justify-between px-4 pb-5 pointer-events-none">
         {/* Virtual Joystick */}
         <div
           ref={joyRef}
-          className="pointer-events-auto relative w-28 h-28 rounded-full bg-amber-950/45 border-2 border-amber-300/40 backdrop-blur-sm flex items-center justify-center touch-none"
+          className="pointer-events-auto relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-amber-950/45 border-2 border-amber-300/40 backdrop-blur-sm flex items-center justify-center touch-none"
           onTouchStart={(e) => {
             if (joyTouchId.current === null && e.changedTouches.length > 0) {
               const t = e.changedTouches[0];

@@ -16,10 +16,13 @@ export class CameraController {
   private readonly desiredPos = new THREE.Vector3();
   private readonly desiredLook = new THREE.Vector3();
   private shakeIntensity = 0;
+  private baseFov = 56;
   private targetFov = 56;
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(56, aspect, 0.1, 200);
+    this.baseFov = aspect < 0.85 ? 68 : 56;
+    this.targetFov = this.baseFov;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 200);
     this.camera.position.copy(this.currentPos);
     this.camera.lookAt(this.currentLook);
   }
@@ -31,7 +34,7 @@ export class CameraController {
 
   public triggerImpactPunch(intensity = 0.25): void {
     this.shakeIntensity = Math.min(0.45, intensity);
-    this.targetFov = 64;
+    this.targetFov = this.baseFov + 8;
   }
 
   public getAimDirection(out: THREE.Vector3): THREE.Vector3 {
@@ -95,7 +98,7 @@ export class CameraController {
     }
 
     // Smooth FOV recovery
-    this.targetFov += (56 - this.targetFov) * Math.min(1, dt * 6);
+    this.targetFov += (this.baseFov - this.targetFov) * Math.min(1, dt * 6);
     if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
       this.camera.fov += (this.targetFov - this.camera.fov) * Math.min(1, dt * 10);
       this.camera.updateProjectionMatrix();
@@ -106,7 +109,10 @@ export class CameraController {
 
   public resize(width: number, height: number): void {
     if (height <= 0) return;
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    this.baseFov = aspect < 0.85 ? 68 : 56;
+    this.camera.aspect = aspect;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   }
 }

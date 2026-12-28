@@ -46,8 +46,8 @@ export function MainMenu({
   onInstallPWA,
 }: MainMenuProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-amber-950/65 via-stone-950/55 to-amber-950/80 backdrop-blur-[2px]">
-      <div className="w-full max-w-md rounded-3xl border-2 border-amber-400/50 bg-stone-900/92 text-amber-50 shadow-2xl p-6">
+    <div className="fixed inset-0 z-30 overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-4 bg-gradient-to-b from-amber-950/65 via-stone-950/55 to-amber-950/80 backdrop-blur-[2px]">
+      <div className="w-full max-w-md my-auto rounded-3xl border-2 border-amber-400/50 bg-stone-900/92 text-amber-50 shadow-2xl p-4 sm:p-6">
         {/* Header */}
         <div className="text-center mb-5">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-2">
