@@ -399,6 +399,14 @@ export class GilliDandaEngine {
 
   private resetTurnPositions(): void {
     this.cameraCtrl.yaw = (Math.random() - 0.5) * 0.16;
+    if (this.isAITurn()) {
+      if (this.settings.difficulty === 'hard') {
+        // Hard AI aims toward the 2x (-4.5, -26) or 3x (3.5, -36) target zones
+        this.cameraCtrl.yaw = Math.random() > 0.45 ? 0.17 : -0.1;
+      } else if (this.settings.difficulty === 'medium') {
+        this.cameraCtrl.yaw = (Math.random() - 0.5) * 0.22;
+      }
+    }
     this.batterPos.set(-0.65, 0, 0.55);
     this.fielderPos.set((Math.random() - 0.5) * 6, 0, -21 - Math.random() * 5);
 
@@ -645,13 +653,14 @@ export class GilliDandaEngine {
     this.timingMeter = Math.max(0, Math.min(1, h / 1.95));
 
     if (this.isAITurn() && !this.aiHasSwung) {
-      const targetTime =
+      // Strike based on actual 3D gilli height (sweet spot is y = 1.25m)
+      const shouldSwing =
         this.settings.difficulty === 'hard'
-          ? 0.44
+          ? h >= 1.18 && h <= 1.34
           : this.settings.difficulty === 'medium'
-            ? 0.49
-            : 0.57;
-      if (this.phaseTimer >= targetTime) {
+            ? h >= 0.96 && h <= 1.48
+            : h >= 0.72;
+      if (shouldSwing) {
         this.aiHasSwung = true;
         this.performStrike();
       }
@@ -790,10 +799,10 @@ export class GilliDandaEngine {
 
     const fielderSpeed =
       this.settings.difficulty === 'hard'
-        ? 6.6
+        ? 8.4
         : this.settings.difficulty === 'medium'
-          ? 5.2
-          : 3.8;
+          ? 6.4
+          : 4.5;
 
     if (activeFielder.group.visible && targetDist > 0.45) {
       const step = Math.min(targetDist, fielderSpeed * dt);
@@ -824,10 +833,10 @@ export class GilliDandaEngine {
     ) {
       const catchRadius =
         this.settings.difficulty === 'hard'
-          ? 1.15
+          ? 1.38
           : this.settings.difficulty === 'medium'
-            ? 0.95
-            : 0.72;
+            ? 1.1
+            : 0.85;
       let caught = horizDist < catchRadius;
       if (!caught && this.mode === 'campaign') {
         for (const ef of this.extraFielders) {
