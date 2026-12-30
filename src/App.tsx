@@ -8,6 +8,7 @@ import { MatchResultModal } from './components/MatchResultModal';
 import { MobileControls } from './components/MobileControls';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
+import { TutorialVideoModal } from './components/TutorialVideoModal';
 import { UpgradesModal } from './components/UpgradesModal';
 import {
   getUpgradeCost,
@@ -68,10 +69,21 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [progress, setProgress] = useState<PlayerProgress>(() => loadPlayerProgress());
   const [modal, setModal] = useState<
-    'rules' | 'settings' | 'about' | 'levels' | 'upgrades' | null
+    'rules' | 'settings' | 'about' | 'levels' | 'upgrades' | 'tutorial' | null
+  >(null);
+  const [pendingStart, setPendingStart] = useState<
+    { type: 'campaign'; levelId: number } | { type: 'mode'; mode: GameMode } | null
   >(null);
   const engineRef = useRef<GilliDandaEngine | null>(null);
   const { canInstall, promptInstall } = usePWAInstall();
+
+  const hasSeenTutorial = (): boolean => {
+    try {
+      return localStorage.getItem('gilli_danda_tutorial_seen_v1') === '1';
+    } catch {
+      return true;
+    }
+  };
 
   const handleEngineReady = useCallback((engine: GilliDandaEngine) => {
     engineRef.current = engine;
@@ -85,14 +97,37 @@ export function App() {
   }, []);
 
   const handleStartCampaign = useCallback((levelId: number) => {
+    if (!hasSeenTutorial()) {
+      setPendingStart({ type: 'campaign', levelId });
+      setModal('tutorial');
+      return;
+    }
     setModal(null);
     engineRef.current?.startCampaignLevel(levelId);
   }, []);
 
   const handleStartMode = useCallback((mode: GameMode) => {
+    if (!hasSeenTutorial()) {
+      setPendingStart({ type: 'mode', mode });
+      setModal('tutorial');
+      return;
+    }
     setModal(null);
     engineRef.current?.startMatch(mode);
   }, []);
+
+  const handleTutorialComplete = useCallback(() => {
+    setModal(null);
+    if (pendingStart) {
+      const target = pendingStart;
+      setPendingStart(null);
+      if (target.type === 'campaign') {
+        engineRef.current?.startCampaignLevel(target.levelId);
+      } else {
+        engineRef.current?.startMatch(target.mode);
+      }
+    }
+  }, [pendingStart]);
 
   const handleUpgrade = useCallback((key: keyof PlayerProgress['upgrades']) => {
     setProgress((prev) => {
@@ -145,6 +180,10 @@ export function App() {
           onOpenUpgrades={() => setModal('upgrades')}
           onStartMode={handleStartMode}
           onOpenRules={() => setModal('rules')}
+          onOpenTutorial={() => {
+            setPendingStart(null);
+            setModal('tutorial');
+          }}
           onOpenSettings={() => setModal('settings')}
           onOpenAbout={() => setModal('about')}
           canInstallPWA={canInstall}
@@ -193,6 +232,15 @@ export function App() {
           settings={settings}
           onChange={handleSettingsChange}
           onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'tutorial' && (
+        <TutorialVideoModal
+          onComplete={handleTutorialComplete}
+          onClose={() => {
+            setPendingStart(null);
+            setModal(null);
+          }}
         />
       )}
       {modal === 'about' && <AboutModal onClose={() => setModal(null)} />}
