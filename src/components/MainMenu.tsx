@@ -12,7 +12,6 @@ import {
   Target,
   Trophy,
   Users,
-  Video,
 } from 'lucide-react';
 import type { Difficulty, GameMode } from '../types/game';
 
@@ -26,7 +25,6 @@ interface MainMenuProps {
   onOpenUpgrades: () => void;
   onStartMode: (mode: GameMode) => void;
   onOpenRules: () => void;
-  onOpenTutorial: () => void;
   onOpenSettings: () => void;
   onOpenAbout: () => void;
   canInstallPWA: boolean;
@@ -43,7 +41,6 @@ export function MainMenu({
   onOpenUpgrades,
   onStartMode,
   onOpenRules,
-  onOpenTutorial,
   onOpenSettings,
   onOpenAbout,
   canInstallPWA,
@@ -167,19 +164,11 @@ export function MainMenu({
         </div>
 
         {/* Footer Actions */}
-        <div className="grid grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenTutorial}
-            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-semibold text-amber-200 transition"
-          >
-            <Video className="w-4 h-4 text-amber-300" />
-            <span>Tutorial</span>
-          </button>
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={onOpenRules}
-            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-[11px] font-medium text-amber-100 transition"
+            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-xs font-medium text-amber-100 transition"
           >
             <BookOpen className="w-4 h-4 text-amber-300" />
             <span>Rules</span>
@@ -187,7 +176,7 @@ export function MainMenu({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-[11px] font-medium text-amber-100 transition"
+            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-xs font-medium text-amber-100 transition"
           >
             <Settings className="w-4 h-4 text-amber-300" />
             <span>Settings</span>
@@ -195,7 +184,7 @@ export function MainMenu({
           <button
             type="button"
             onClick={onOpenAbout}
-            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-[11px] font-medium text-amber-100 transition"
+            className="flex flex-col items-center gap-1 py-2 rounded-xl bg-stone-800/70 hover:bg-stone-700/80 border border-stone-700 text-xs font-medium text-amber-100 transition"
           >
             <Info className="w-4 h-4 text-amber-300" />
             <span>About</span>
