@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { spawnClonedGLB } from './ModelLoader';
 
 export interface CharacterColors {
   kurta: number;
@@ -21,7 +20,6 @@ export class Character {
   public readonly group = new THREE.Group();
   public readonly rightHandSocket = new THREE.Group();
 
-  private readonly fallbackGroup = new THREE.Group();
   private readonly torso = new THREE.Group();
   private readonly head = new THREE.Group();
   private readonly leftEye: THREE.Mesh;
@@ -31,12 +29,6 @@ export class Character {
   private readonly rightArmPivot = new THREE.Group();
   private readonly leftLegPivot = new THREE.Group();
   private readonly rightLegPivot = new THREE.Group();
-
-  // Real rigged GLB character animation state
-  private glbModel: THREE.Object3D | null = null;
-  private mixer: THREE.AnimationMixer | null = null;
-  private actions: Record<string, THREE.AnimationAction> = {};
-  private currentActionName = '';
 
   private walkPhase = 0;
   private isMoving = false;
@@ -91,7 +83,7 @@ export class Character {
     leftFoot.position.set(0, -0.68, 0.03);
     this.leftLegPivot.position.set(-0.12, 0.72, 0);
     this.leftLegPivot.add(leftLeg, leftFoot);
-    this.fallbackGroup.add(this.leftLegPivot);
+    this.group.add(this.leftLegPivot);
 
     const rightLeg = new THREE.Mesh(legGeo, dhotiMat);
     rightLeg.castShadow = true;
@@ -100,11 +92,11 @@ export class Character {
     rightFoot.position.set(0, -0.68, 0.03);
     this.rightLegPivot.position.set(0.12, 0.72, 0);
     this.rightLegPivot.add(rightLeg, rightFoot);
-    this.fallbackGroup.add(this.rightLegPivot);
+    this.group.add(this.rightLegPivot);
 
     // Torso group (pivots at hips y = 0.7)
     this.torso.position.y = 0.7;
-    this.fallbackGroup.add(this.torso);
+    this.group.add(this.torso);
 
     const bodyMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.21, 0.25, 0.58, 14),
@@ -213,70 +205,7 @@ export class Character {
     this.rightArmPivot.add(rightShoulder, rightArm, rightHand, this.rightHandSocket);
     this.torso.add(this.rightArmPivot);
 
-    this.group.add(this.fallbackGroup);
     scene.add(this.group);
-
-    void this.loadRealCharacterModel(colors.kurta);
-  }
-
-  private async loadRealCharacterModel(tintHex: number): Promise<void> {
-    try {
-      const { scene, animations, mixer } = await spawnClonedGLB('./models/Soldier.glb', true);
-      scene.rotation.y = Math.PI;
-      scene.scale.setScalar(1.0);
-
-      // Subtle tint on shirt/vest to differentiate Player vs Fielder vs Kids
-      const tint = new THREE.Color(tintHex);
-      scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          if (mesh.material && !Array.isArray(mesh.material)) {
-            const mat = mesh.material.clone() as THREE.MeshStandardMaterial;
-            if (mat.color) {
-              mat.color.lerp(tint, 0.28);
-            }
-            mesh.material = mat;
-          }
-        }
-      });
-
-      this.glbModel = scene;
-      this.mixer = mixer;
-      for (const clip of animations) {
-        this.actions[clip.name] = mixer.clipAction(clip);
-      }
-
-      this.group.add(scene);
-      this.fallbackGroup.visible = false;
-
-      // Attach Danda to the real character's right hand bone with exact world-scale compensation
-      const rightHandBone = scene.getObjectByName('mixamorigRightHand');
-      if (rightHandBone) {
-        scene.updateMatrixWorld(true);
-        const ws = new THREE.Vector3();
-        rightHandBone.getWorldScale(ws);
-        const inv = ws.x > 0.0001 ? 1 / ws.x : 1;
-        this.rightHandSocket.position.set(0, 0, 0);
-        this.rightHandSocket.rotation.set(Math.PI / 2, 0, 0);
-        this.rightHandSocket.scale.setScalar(inv);
-        rightHandBone.add(this.rightHandSocket);
-      }
-
-      this.playClip('Idle');
-    } catch {
-      // Keep procedural character visible as fallback
-    }
-  }
-
-  private playClip(name: string): void {
-    const next = this.actions[name];
-    if (!next || this.currentActionName === name) return;
-    const prev = this.actions[this.currentActionName];
-    next.reset().fadeIn(0.18).play();
-    if (prev) {
-      prev.fadeOut(0.18);
-    }
-    this.currentActionName = name;
   }
 
   public setPosition(x: number, y: number, z: number): void {
@@ -311,33 +240,6 @@ export class Character {
   }
 
   public update(dt: number, isBatterWithDanda = false): void {
-    if (this.mixer && this.glbModel) {
-      this.mixer.update(dt);
-
-      if (this.pickupTimer > 0) {
-        this.pickupTimer = Math.max(0, this.pickupTimer - dt);
-        const p = Math.sin((this.pickupTimer / 0.65) * Math.PI);
-        this.glbModel.rotation.x = p * 0.68;
-        this.playClip('Idle');
-        return;
-      }
-      if (this.throwTimer > 0) {
-        this.throwTimer = Math.max(0, this.throwTimer - dt);
-        const p = Math.sin((this.throwTimer / 0.5) * Math.PI);
-        this.glbModel.rotation.x = -p * 0.25;
-        this.playClip('Idle');
-        return;
-      }
-
-      this.glbModel.rotation.x *= 0.85;
-      if (this.isMoving) {
-        this.playClip(this.isSprinting ? 'Run' : 'Walk');
-      } else {
-        this.playClip('Idle');
-      }
-      return;
-    }
-
     const t = performance.now() * 0.001 + this.phaseOffset;
 
     // Blink animation

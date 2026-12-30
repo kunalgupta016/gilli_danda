@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { TimeOfDay } from '../types/game';
 import { Character } from './Character';
-import { spawnClonedGLB } from './ModelLoader';
 import type { PhysicsWorld } from './PhysicsWorld';
 import type { VillageTextures } from './Textures';
 
@@ -74,25 +73,6 @@ export class VillageEnvironment {
   private readonly matkas: { mesh: THREE.Group; x: number; z: number; broken: boolean }[] = [];
   private readonly spectators: Character[] = [];
   private readonly goats: { group: THREE.Group; baseX: number; baseZ: number; phase: number }[] = [];
-  private readonly realMixers: THREE.AnimationMixer[] = [];
-  private readonly roamingAnimals: {
-    group: THREE.Object3D;
-    baseX: number;
-    baseZ: number;
-    radiusX: number;
-    radiusZ: number;
-    speed: number;
-    phase: number;
-  }[] = [];
-  private readonly flyingParrots: {
-    group: THREE.Object3D;
-    centerX: number;
-    centerZ: number;
-    radius: number;
-    height: number;
-    speed: number;
-    angle: number;
-  }[] = [];
   private readonly hutBounds: { x: number; z: number; rx: number; rz: number }[] = [];
   private readonly charpaiBounds: { x: number; z: number }[] = [];
   private shockwaveLife = 0;
@@ -145,7 +125,6 @@ export class VillageEnvironment {
     this.buildBoundaryWalls(textures, physics);
     this.buildBirds();
     this.buildVillageLife();
-    void this.loadRealVillageModels();
 
     // 3D Dotted Aiming Trajectory Line
     this.aimPositions = new Float32Array(this.aimCount * 3);
@@ -681,129 +660,6 @@ export class VillageEnvironment {
     }
   }
 
-  private async loadRealVillageModels(): Promise<void> {
-    const normalizeHeight = (obj: THREE.Object3D, targetHeight: number) => {
-      const box = new THREE.Box3().setFromObject(obj);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      if (size.y > 0.001) {
-        obj.scale.multiplyScalar(targetHeight / size.y);
-      }
-      const box2 = new THREE.Box3().setFromObject(obj);
-      obj.position.y -= box2.min.y;
-    };
-
-    // 1. Real 3D Villagers (cached Soldier.glb with village shirt tints) watching near the huts & well
-    const villagerSpots = [
-      { x: -18.5, z: 7.5, rotY: 1.1, tint: 0xea580c },
-      { x: 19.5, z: 5.5, rotY: -1.1, tint: 0x0d9488 },
-    ];
-    for (const v of villagerSpots) {
-      try {
-        const { scene, animations, mixer } = await spawnClonedGLB('./models/Soldier.glb', false);
-        scene.scale.setScalar(0.95);
-        scene.position.set(v.x, 0, v.z);
-        scene.rotation.y = v.rotY;
-        const tint = new THREE.Color(v.tint);
-        scene.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            const m = obj as THREE.Mesh;
-            if (m.material && !Array.isArray(m.material)) {
-              const mat = m.material.clone() as THREE.MeshStandardMaterial;
-              if (mat.color) mat.color.lerp(tint, 0.35);
-              m.material = mat;
-            }
-          }
-        });
-        const idleClip = animations.find((c) => c.name === 'Idle') ?? animations[0];
-        if (idleClip) {
-          mixer.clipAction(idleClip).play();
-        }
-        this.group.add(scene);
-        this.realMixers.push(mixer);
-      } catch {
-        // ignore if model fails
-      }
-    }
-
-    // 2. Real 3D Horses (Horse.glb) trotting near the agricultural fields
-    const horseSpots = [
-      { x: -24, z: -34, rX: 4.5, rZ: 3.0, speed: 0.35, phase: 0 },
-      { x: 24, z: -36, rX: 5.0, rZ: 3.5, speed: 0.3, phase: 2.4 },
-    ];
-    for (const h of horseSpots) {
-      try {
-        const { scene, animations, mixer } = await spawnClonedGLB('./models/Horse.glb', false);
-        normalizeHeight(scene, 1.55);
-        if (animations.length > 0) {
-          const action = mixer.clipAction(animations[0]);
-          action.timeScale = 0.55;
-          action.play();
-        }
-        this.group.add(scene);
-        this.realMixers.push(mixer);
-        this.roamingAnimals.push({
-          group: scene,
-          baseX: h.x,
-          baseZ: h.z,
-          radiusX: h.rX,
-          radiusZ: h.rZ,
-          speed: h.speed,
-          phase: h.phase,
-        });
-      } catch {
-        // ignore
-      }
-    }
-
-    // 3. Real 3D Fox (Fox.glb) roaming near the bushes & fields
-    try {
-      const { scene, animations, mixer } = await spawnClonedGLB('./models/Fox.glb', false);
-      normalizeHeight(scene, 0.55);
-      const walkClip = animations.find((c) => c.name === 'Walk') ?? animations[0];
-      if (walkClip) {
-        mixer.clipAction(walkClip).play();
-      }
-      this.group.add(scene);
-      this.realMixers.push(mixer);
-      this.roamingAnimals.push({
-        group: scene,
-        baseX: -12,
-        baseZ: -32,
-        radiusX: 3.2,
-        radiusZ: 2.4,
-        speed: 0.48,
-        phase: 1.1,
-      });
-    } catch {
-      // ignore
-    }
-
-    // 4. Real 3D Parrots (Parrot.glb) flying above the village trees
-    for (let i = 0; i < 3; i++) {
-      try {
-        const { scene, animations, mixer } = await spawnClonedGLB('./models/Parrot.glb', false);
-        normalizeHeight(scene, 0.42);
-        if (animations.length > 0) {
-          mixer.clipAction(animations[0]).play();
-        }
-        this.group.add(scene);
-        this.realMixers.push(mixer);
-        this.flyingParrots.push({
-          group: scene,
-          centerX: (i - 1) * 14,
-          centerZ: -14 - i * 6,
-          radius: 11 + i * 3,
-          height: 11 + i * 2.2,
-          speed: 0.28 + i * 0.05,
-          angle: i * 2.1,
-        });
-      } catch {
-        // ignore
-      }
-    }
-  }
-
   public cheerSpectators(): void {
     for (const s of this.spectators) {
       s.triggerReaction('happy', 2.0);
@@ -1015,29 +871,6 @@ export class VillageEnvironment {
       g.group.position.x = g.baseX + Math.sin(t) * 1.6;
       g.group.position.z = g.baseZ + Math.cos(t * 0.7) * 1.2;
       g.group.rotation.y = Math.atan2(Math.cos(t), -Math.sin(t * 0.7));
-    }
-
-    for (const m of this.realMixers) {
-      m.update(dt);
-    }
-
-    for (const a of this.roamingAnimals) {
-      const t = elapsed * a.speed + a.phase;
-      const nx = a.baseX + Math.sin(t) * a.radiusX;
-      const nz = a.baseZ + Math.cos(t) * a.radiusZ;
-      const dx = Math.cos(t) * a.radiusX;
-      const dz = -Math.sin(t) * a.radiusZ;
-      a.group.position.x = nx;
-      a.group.position.z = nz;
-      a.group.rotation.y = Math.atan2(dx, dz);
-    }
-
-    for (const p of this.flyingParrots) {
-      p.angle += p.speed * dt;
-      const nx = p.centerX + Math.cos(p.angle) * p.radius;
-      const nz = p.centerZ + Math.sin(p.angle) * p.radius;
-      p.group.position.set(nx, p.height + Math.sin(elapsed * 2 + p.angle) * 0.4, nz);
-      p.group.rotation.y = -p.angle;
     }
 
     if (this.shockwaveLife > 0) {
