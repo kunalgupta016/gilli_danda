@@ -32,7 +32,10 @@ export class Character {
 
   private walkPhase = 0;
   private isMoving = false;
+  private isSprinting = false;
   private catchRaiseTimer = 0;
+  private pickupTimer = 0;
+  private throwTimer = 0;
   private reaction: CharacterReaction = 'idle';
   private reactionTimer = 0;
   private blinkTimer = 1.5 + Math.random() * 2.5;
@@ -213,13 +216,22 @@ export class Character {
     this.group.rotation.y = yaw;
   }
 
-  public setMoving(moving: boolean): void {
+  public setMoving(moving: boolean, sprinting = false): void {
     this.isMoving = moving;
+    this.isSprinting = moving && sprinting;
   }
 
   public triggerCatchPose(): void {
     this.catchRaiseTimer = 1.2;
     this.triggerReaction('happy', 1.4);
+  }
+
+  public triggerPickupPose(): void {
+    this.pickupTimer = 0.65;
+  }
+
+  public triggerThrowPose(): void {
+    this.throwTimer = 0.5;
   }
 
   public triggerReaction(reaction: CharacterReaction, duration = 1.6): void {
@@ -265,24 +277,52 @@ export class Character {
 
     if (this.catchRaiseTimer > 0) {
       this.catchRaiseTimer = Math.max(0, this.catchRaiseTimer - dt);
+      this.torso.rotation.x *= 0.85;
       this.leftArmPivot.rotation.set(-2.6, 0, -0.25);
       this.rightArmPivot.rotation.set(-2.6, 0, 0.25);
       return;
     }
 
+    if (this.pickupTimer > 0) {
+      this.pickupTimer = Math.max(0, this.pickupTimer - dt);
+      // Realistic crouch & bend forward to pick up the gilli off the ground
+      const p = Math.sin((this.pickupTimer / 0.65) * Math.PI);
+      this.torso.position.y = 0.7 - p * 0.22;
+      this.torso.rotation.x = p * 0.78;
+      this.leftLegPivot.rotation.x = -p * 0.32;
+      this.rightLegPivot.rotation.x = -p * 0.28;
+      this.rightArmPivot.rotation.set(-1.15 * p, 0, 0.1);
+      this.leftArmPivot.rotation.set(0.35 * p, 0, -0.15);
+      return;
+    }
+
+    if (this.throwTimer > 0) {
+      this.throwTimer = Math.max(0, this.throwTimer - dt);
+      // Overarm throw follow-through toward the pit
+      const p = 1 - this.throwTimer / 0.5;
+      this.torso.rotation.x = -0.15 + p * 0.35;
+      this.rightArmPivot.rotation.set(-2.4 + p * 2.9, 0, 0.15);
+      this.leftArmPivot.rotation.set(0.3, 0, -0.2);
+      return;
+    }
+
     if (this.isMoving) {
-      this.walkPhase += dt * 9.5;
-      const swing = Math.sin(this.walkPhase) * 0.55;
+      const speedMul = this.isSprinting ? 14.5 : 9.5;
+      const stride = this.isSprinting ? 0.82 : 0.55;
+      this.walkPhase += dt * speedMul;
+      const swing = Math.sin(this.walkPhase) * stride;
       this.leftLegPivot.rotation.x = swing;
       this.rightLegPivot.rotation.x = -swing;
-      this.leftArmPivot.rotation.x = -swing * 0.7;
+      this.leftArmPivot.rotation.x = -swing * (this.isSprinting ? 1.05 : 0.7);
       if (!isBatterWithDanda) {
-        this.rightArmPivot.rotation.x = swing * 0.7;
+        this.rightArmPivot.rotation.x = swing * (this.isSprinting ? 1.05 : 0.7);
       }
-      this.torso.position.y = 0.7 + Math.abs(Math.cos(this.walkPhase)) * 0.035;
+      this.torso.position.y = 0.7 + Math.abs(Math.cos(this.walkPhase)) * (this.isSprinting ? 0.055 : 0.035);
+      this.torso.rotation.x = this.isSprinting ? 0.2 : 0.05;
     } else {
       this.leftLegPivot.rotation.x *= 0.85;
       this.rightLegPivot.rotation.x *= 0.85;
+      this.torso.rotation.x *= 0.85;
       const breathe = Math.sin(t * 2.4) * 0.014;
       const jumpBounce =
         this.reaction === 'happy' || this.reaction === 'win'

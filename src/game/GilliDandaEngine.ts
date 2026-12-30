@@ -101,6 +101,9 @@ export class GilliDandaEngine {
   private readonly fielderPos = new THREE.Vector3(1.5, 0, -22);
   private trickBonusPoints = 0;
   private trickBounceUsed = false;
+  private fielderFetchStage: 'none' | 'running' | 'picking' | 'throwing' | 'done' = 'none';
+  private fielderFetchTimer = 0;
+  private fielderYaw = Math.PI;
   private disposed = false;
   private initialized = false;
   private pendingMode: GameMode | null = null;
@@ -406,8 +409,12 @@ export class GilliDandaEngine {
 
     activeBatter.setPosition(this.batterPos.x, 0, this.batterPos.z);
     activeBatter.setRotationY(0.15);
+    this.fielderYaw = Math.PI;
     activeFielder.setPosition(this.fielderPos.x, 0, this.fielderPos.z);
-    activeFielder.setRotationY(Math.PI);
+    activeFielder.setRotationY(this.fielderYaw);
+    activeFielder.setMoving(false);
+    this.fielderFetchStage = 'none';
+    this.fielderFetchTimer = 0;
 
     this.gilli.placeAtPit(this.cameraCtrl.yaw);
   }
@@ -537,8 +544,8 @@ export class GilliDandaEngine {
       this.village.updateLandingMarker(false);
       this.cameraCtrl.updateGilliFollow(this.gilli.position, rawDt);
       activeBatter.update(rawDt, true);
-      activeFielder.update(rawDt, false);
-      if (this.phaseTimer >= 2.0) {
+      this.updateFielderFetchSequence(rawDt, activeFielder);
+      if (this.phaseTimer >= 3.2 || (this.fielderFetchStage === 'done' && this.phaseTimer >= 2.0)) {
         this.advanceAfterShot();
       }
     } else if (this.phase === 'match-over') {
@@ -728,7 +735,9 @@ export class GilliDandaEngine {
 
     this.cameraCtrl.updateGilliFollow(this.gilli.position, dt);
 
-    // Show predicted landing spot while airborne
+    // Show predicted landing spot while airborne & sprint fielder toward intercept
+    let targetX = this.gilli.position.x;
+    let targetZ = this.gilli.position.z;
     if (this.phase === 'flight' && !this.gilliTouchedGround && this.gilli.velocity.y > -20) {
       const vy = this.gilli.velocity.y;
       const y = Math.max(0.05, this.gilli.position.y);
@@ -736,6 +745,8 @@ export class GilliDandaEngine {
       const tLand = (vy + Math.sqrt(disc)) / 9.81;
       const predX = this.gilli.position.x + this.gilli.velocity.x * tLand * 0.92;
       const predZ = this.gilli.position.z + this.gilli.velocity.z * tLand * 0.92;
+      targetX = predX;
+      targetZ = predZ;
       this.village.updateLandingMarker(true, predX, predZ);
     } else {
       this.village.updateLandingMarker(false);
@@ -770,26 +781,36 @@ export class GilliDandaEngine {
       this.timingCallout = 'MATKA SMASH! +250';
     }
 
+    const toTargetX = targetX - this.fielderPos.x;
+    const toTargetZ = targetZ - this.fielderPos.z;
+    const targetDist = Math.hypot(toTargetX, toTargetZ);
     const toGilliX = this.gilli.position.x - this.fielderPos.x;
     const toGilliZ = this.gilli.position.z - this.fielderPos.z;
     const horizDist = Math.hypot(toGilliX, toGilliZ);
 
     const fielderSpeed =
       this.settings.difficulty === 'hard'
-        ? 6.4
+        ? 6.6
         : this.settings.difficulty === 'medium'
-          ? 5.0
-          : 3.6;
+          ? 5.2
+          : 3.8;
 
-    if (horizDist > 0.45) {
-      const step = Math.min(horizDist, fielderSpeed * dt);
-      this.fielderPos.x += (toGilliX / horizDist) * step;
-      this.fielderPos.z += (toGilliZ / horizDist) * step;
+    if (activeFielder.group.visible && targetDist > 0.45) {
+      const step = Math.min(targetDist, fielderSpeed * dt);
+      this.fielderPos.x += (toTargetX / targetDist) * step;
+      this.fielderPos.z += (toTargetZ / targetDist) * step;
+      const desiredYaw = Math.atan2(toTargetX, toTargetZ);
+      this.fielderYaw = this.lerpAngle(this.fielderYaw, desiredYaw, Math.min(1, dt * 10));
       activeFielder.setPosition(this.fielderPos.x, 0, this.fielderPos.z);
-      activeFielder.setRotationY(Math.atan2(toGilliX, toGilliZ));
-      activeFielder.setMoving(true);
+      activeFielder.setRotationY(this.fielderYaw);
+      activeFielder.setMoving(true, true);
+
+      // Subtle dust puffs under sprinting fielder
+      if (Math.random() < dt * 8) {
+        this.village.spawnDustBurst(this.fielderPos, 1, 0.35);
+      }
     } else {
-      activeFielder.setMoving(false);
+      activeFielder.setMoving(false, false);
     }
     activeFielder.update(dt, false);
 
@@ -945,7 +966,78 @@ export class GilliDandaEngine {
 
     this.phase = 'turn-result';
     this.phaseTimer = 0;
+    const activeFielderObj = this.activePlayerIndex === 0 ? this.fielderChar : this.batterChar;
+    this.fielderFetchStage =
+      result.outcome === 'hit' && activeFielderObj.group.visible
+        ? 'running'
+        : 'done';
+    this.fielderFetchTimer = 0;
     this.emitHud();
+  }
+
+  private lerpAngle(a: number, b: number, t: number): number {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+
+  private updateFielderFetchSequence(dt: number, activeFielder: Character): void {
+    if (!activeFielder.group.visible || this.fielderFetchStage === 'done' || this.fielderFetchStage === 'none') {
+      activeFielder.setMoving(false, false);
+      activeFielder.update(dt, false);
+      return;
+    }
+
+    if (this.fielderFetchStage === 'running') {
+      const dx = this.gilli.position.x - this.fielderPos.x;
+      const dz = this.gilli.position.z - this.fielderPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.85) {
+        const step = Math.min(dist, 6.2 * dt);
+        this.fielderPos.x += (dx / dist) * step;
+        this.fielderPos.z += (dz / dist) * step;
+        this.fielderYaw = this.lerpAngle(this.fielderYaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        activeFielder.setPosition(this.fielderPos.x, 0, this.fielderPos.z);
+        activeFielder.setRotationY(this.fielderYaw);
+        activeFielder.setMoving(true, true);
+      } else {
+        activeFielder.setMoving(false, false);
+        activeFielder.triggerPickupPose();
+        this.fielderFetchStage = 'picking';
+        this.fielderFetchTimer = 0;
+      }
+    } else if (this.fielderFetchStage === 'picking') {
+      this.fielderFetchTimer += dt;
+      // Turn smoothly toward the pit while picking up
+      const toPitYaw = Math.atan2(-this.fielderPos.x, -this.fielderPos.z);
+      this.fielderYaw = this.lerpAngle(this.fielderYaw, toPitYaw, Math.min(1, dt * 8));
+      activeFielder.setRotationY(this.fielderYaw);
+
+      if (this.fielderFetchTimer >= 0.55) {
+        activeFielder.triggerThrowPose();
+        this.fielderFetchStage = 'throwing';
+        this.fielderFetchTimer = 0;
+        // Real 3D toss back toward the guchchi pit!
+        const toPit = new THREE.Vector3(-this.fielderPos.x, 4.5, -this.fielderPos.z);
+        const horiz = Math.hypot(toPit.x, toPit.z);
+        if (horiz > 0.5) {
+          this.gilli.body.setTranslation(
+            { x: this.fielderPos.x, y: 1.35, z: this.fielderPos.z },
+            true
+          );
+          toPit.y = Math.min(7.5, 2.5 + horiz * 0.22);
+          this.gilli.applyStrikeImpulse(toPit, Math.min(3.2, 0.9 + horiz * 0.08));
+          this.sound.playSwingWhoosh();
+        }
+      }
+    } else if (this.fielderFetchStage === 'throwing') {
+      this.fielderFetchTimer += dt;
+      if (this.fielderFetchTimer >= 0.5) {
+        this.fielderFetchStage = 'done';
+      }
+    }
+
+    activeFielder.update(dt, false);
   }
 
   private advanceAfterShot(): void {
